@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spots &amp; Entreno · Fase 4</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0f766e;
+      --primary-soft: #ccfbf1;
+      --weather-bg: #eff6ff;
+      --weather-text: #1d4ed8;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .app {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    h1 { margin: 0; font-size: 1.4rem; }
+    .sub { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-ghost { background: #e2e8f0; color: var(--text); }
+    .btn-sm { padding: 6px 10px; font-size: 0.82rem; margin-top: 10px; }
+    .auth-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.9rem;
+    }
+    .auth-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .auth-form input {
+      width: auto;
+      min-width: 170px;
+      padding: 8px 10px;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .tab {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .spot-name { font-weight: 700; font-size: 1.05rem; }
+    .sport-pill {
+      background: #f1f5f9;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.92rem;
+      margin: 8px 0;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--primary-soft);
+      color: var(--primary);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .weather-pill {
+      display: inline-block;
+      background: var(--weather-bg);
+      color: var(--weather-text);
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+    .notes { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; }
+    .spot-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .field { display: grid; gap: 6px; margin-bottom: 12px; }
+    label { font-size: 0.88rem; font-weight: 600; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      font-family: inherit;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Spots &amp; Entreno</h1>
+        <p class="sub">Fase 4 · Clima en tiempo real + nube en Supabase</p>
+      </div>
+      <button class="btn-primary" onclick="abrirModal()">+ Cargar entreno</button>
+    </header>
+
+    <section class="auth-bar" id="auth-box">
+      <div id="auth-status">Cargando sesión...</div>
+      <div class="auth-form" id="auth-forms">
+        <input type="email" id="auth-email" placeholder="tu@correo.com" />
+        <input type="password" id="auth-password" placeholder="Contraseña (mín. 6)" />
+        <button type="button" class="btn-primary btn-sm" style="margin-top:0" onclick="iniciarSesion()">Entrar</button>
+        <button type="button" class="btn-ghost btn-sm" style="margin-top:0" onclick="registrarUsuario()">Crear cuenta</button>
+      </div>
+      <button type="button" class="btn-ghost btn-sm" style="margin-top:0; display:none;" id="btn-logout" onclick="cerrarSesion()">Salir</button>
+    </section>
+
+    <div class="tabs">
+      <button id="tab-feed" class="tab active" onclick="cambiarTab('feed')">Feed</button>
+      <button id="tab-spots" class="tab" onclick="cambiarTab('spots')">Spots</button>
+    </div>
+
+    <main id="vista-feed"></main>
+    <main id="vista-spots" style="display: none;"></main>
+  </div>
+
+  <div id="modal" class="modal-backdrop">
+    <div class="modal">
+      <h2 style="margin-top: 0;">Cargar entrenamiento</h2>
+      <form id="form-entreno">
+        <div class="field">
+          <label for="deporte">Deporte</label>
+          <select id="deporte">
+            <option value="Correr">Correr</option>
+            <option value="Bici">Bici</option>
+            <option value="Natación / Agua">Natación / Agua</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="spot">Spot</label>
+          <input id="spot" list="lista-spots-sugeridos" type="text" placeholder="Ej: Costanera, Zona Río" required />
+          <datalist id="lista-spots-sugeridos"></datalist>
+        </div>
+        <div class="field">
+          <label for="km">Distancia (km)</label>
+          <input id="km" type="number" step="0.1" min="0.1" placeholder="Ej: 8" required />
+        </div>
+        <div class="field">
+          <label for="minutos">Tiempo (minutos)</label>
+          <input id="minutos" type="number" min="1" placeholder="Ej: 38" required />
+        </div>
+        <div class="field">
+          <label for="condicion">Condición del lugar al terminar</label>
+          <input id="condicion" type="text" placeholder="Ej: Brisa suave, piso seco" required />
+        </div>
+        <div class="field">
+          <label for="nota">Nota rápida (opcional)</label>
+          <textarea id="nota" rows="2" placeholder="Sensaciones o detalle del recorrido"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-ghost" onclick="cerrarModal()">Cancelar</button>
+          <button type="submit" class="btn-primary">Guardar en nube</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://nivhaqtpcgitlnzqbdpc.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_WGgL8SrRQBR5sa2HTQ5qpw_YSNnCQNf";
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const COORDS_KEY = "spots_coords_v1";
+    const DEFAULT_COORDS = { lat: -33.3335, lon: -60.2110 };
+
+    let entrenos = [];
+    let spots = [];
+    let climaPorSpot = {};
+    let usuarioActual = null;
+
+    function getCoordsMap() {
+      try {
+        return JSON.parse(localStorage.getItem(COORDS_KEY)) || {};
+      } catch {
+        return {};
+      }
+    }
+
+    function getSpotCoords(spotName) {
+      const map = getCoordsMap();
+      return map[spotName.toLowerCase()] || DEFAULT_COORDS;
+    }
+
+    function direccionViento(deg) {
+      if (deg == null || Number.isNaN(Number(deg))) return "";
+      const dirs = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+      const idx = Math.round(((Number(deg) % 360) / 45)) % 8;
+      return dirs[idx];
+    }
+
+    async function cargarClimaSpots() {
+      const tareas = spots.map(async (s) => {
+        const { lat, lon } = getSpotCoords(s.name);
+        try {
+          const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,wind_speed_10m,wind_direction_10m&timezone=America%2FArgentina%2FBuenos_Aires`;
+          const res = await fetch(url);
+          if (!res.ok) return;
+          const json = await res.json();
+          const cur = json.current;
+          if (cur) {
+            climaPorSpot[s.id] = {
+              temp: Math.round(cur.temperature_2m),
+              wind: Math.round(cur.wind_speed_10m),
+              dir: direccionViento(cur.wind_direction_10m)
+            };
+          }
+        } catch {
+          // Si falla la red, no bloquea la renderización de spots
+        }
+      });
+      await Promise.all(tareas);
+      renderSpots();
+    }
+
+    async function configurarCoordsSpot(spotId, spotName) {
+      const actual = getSpotCoords(spotName);
+      const latInput = prompt(`Latitud para "${spotName}":`, actual.lat);
+      if (latInput === null) return;
+      const lonInput = prompt(`Longitud para "${spotName}":`, actual.lon);
+      if (lonInput === null) return;
+
+      const lat = parseFloat(latInput);
+      const lon = parseFloat(lonInput);
+      if (Number.isNaN(lat) || Number.isNaN(lon)) {
+        return alert("Ingresá números válidos para latitud y longitud.");
+      }
+
+      const map = getCoordsMap();
+      map[spotName.toLowerCase()] = { lat, lon };
+      localStorage.setItem(COORDS_KEY, JSON.stringify(map));
+      await cargarClimaSpots();
+    }
+
+    function tiempoRelativo(isoFecha) {
+      const diffMin = Math.max(1, Math.floor((Date.now() - new Date(isoFecha).getTime()) / 60000));
+      if (diffMin < 60) return `Hace ${diffMin} min`;
+      const diffHoras = Math.floor(diffMin / 60);
+      if (diffHoras < 24) return `Hace ${diffHoras} h`;
+      return `Hace ${Math.floor(diffHoras / 24)} d`;
+    }
+
+    function horaLocal(isoFecha) {
+      return new Date(isoFecha).toLocaleTimeString("es-AR", {
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function actualizarUIAuth() {
+      const statusEl = document.getElementById("auth-status");
+      const formsEl = document.getElementById("auth-forms");
+      const logoutBtn = document.getElementById("btn-logout");
+
+      if (usuarioActual) {
+        statusEl.innerHTML = `Sesión iniciada: <strong>${usuarioActual.email}</strong>`;
+        formsEl.style.display = "none";
+        logoutBtn.style.display = "inline-block";
+      } else {
+        statusEl.textContent = "Modo invitado (podés probar igual o iniciar sesión)";
+        formsEl.style.display = "flex";
+        logoutBtn.style.display = "none";
+      }
+    }
+
+    async function asegurarPerfil(user) {
+      if (!user) return;
+      const apodo = user.email.split("@")[0];
+      await db.from("profiles").upsert({
+        id: user.id,
+        username: apodo,
+        display_name: apodo
+      }, { onConflict: "id" });
+    }
+
+    async function registrarUsuario() {
+      const email = document.getElementById("auth-email").value.trim();
+      const password = document.getElementById("auth-password").value;
+
+      if (!email || !password) {
+        return alert("Completá correo y contraseña antes de crear la cuenta.");
+      }
+
+      const { data, error } = await db.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: window.location.origin
+        }
+      });
+      if (error) return alert("Error al registrar: " + error.message);
+      if (data.user) await asegurarPerfil(data.user);
+      alert("Cuenta creada. Revisá tu correo si tenés confirmación activa o intentá entrar.");
+    }
+
+    async function iniciarSesion() {
+      const email = document.getElementById("auth-email").value.trim();
+      const password = document.getElementById("auth-password").value;
+
+      if (!email || !password) {
+        return alert("Completá correo y contraseña para entrar.");
+      }
+
+      const { data, error } = await db.auth.signInWithPassword({ email, password });
+      if (error) return alert("No se pudo entrar: " + error.message);
+      usuarioActual = data.user;
+      await asegurarPerfil(usuarioActual);
+      actualizarUIAuth();
+    }
+
+    async function cerrarSesion() {
+      await db.auth.signOut();
+      usuarioActual = null;
+      actualizarUIAuth();
+    }
+
+    async function cargarDatos() {
+      const [{ data: spotsData }, { data: workoutsData }] = await Promise.all([
+        db.from("spots").select("*").order("last_updated_at", { ascending: false }),
+        db.from("workouts").select("*").order("created_at", { ascending: false })
+      ]);
+      spots = spotsData || [];
+      entrenos = workoutsData || [];
+      renderFeed();
+      renderSpots();
+      await cargarClimaSpots();
+    }
+
+    async function asegurarSpot(nombreSpot, condicion, nota) {
+      const limpio = nombreSpot.trim();
+      const existente = spots.find((s) => s.name.toLowerCase() === limpio.toLowerCase());
+
+      if (existente) {
+        const { data } = await db
+          .from("spots")
+          .update({
+            last_status: condicion,
+            last_report: nota || existente.last_report,
+            last_updated_at: new Date().toISOString()
+          })
+          .eq("id", existente.id)
+          .select()
+          .single();
+        return data || existente;
+      }
+
+      const { data } = await db
+        .from("spots")
+        .insert({
+          name: limpio,
+          last_status: condicion,
+          last_report: nota || "Spot agregado desde un entrenamiento.",
+          last_updated_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+      return data;
+    }
+
+    async function reportarRapido(spotId, nombreSpot, estadoActual) {
+      const nuevoEstado = prompt(`¿Cómo está "${nombreSpot}" ahora?`, estadoActual);
+      if (!nuevoEstado || !nuevoEstado.trim()) return;
+      const comentario = prompt("Comentario corto opcional:", "");
+
+      if (usuarioActual) {
+        await asegurarPerfil(usuarioActual);
+      }
+
+      await db.from("spot_reports").insert({
+        user_id: usuarioActual ? usuarioActual.id : null,
+        spot_id: spotId,
+        status_text: nuevoEstado.trim(),
+        comment: comentario ? comentario.trim() : null
+      });
+
+      await db
+        .from("spots")
+        .update({
+          last_status: nuevoEstado.trim(),
+          last_report: comentario && comentario.trim() ? comentario.trim() : undefined,
+          last_updated_at: new Date().toISOString()
+        })
+        .eq("id", spotId);
+
+      await cargarDatos();
+    }
+
+    function cambiarTab(tab) {
+      document.getElementById("vista-feed").style.display = tab === "feed" ? "block" : "none";
+      document.getElementById("vista-spots").style.display = tab === "spots" ? "block" : "none";
+      document.getElementById("tab-feed").classList.toggle("active", tab === "feed");
+      document.getElementById("tab-spots").classList.toggle("active", tab === "spots");
+    }
+
+    function abrirModal() {
+      const dl = document.getElementById("lista-spots-sugeridos");
+      dl.innerHTML = spots.map((s) => `<option value="${s.name}"></option>`).join("");
+      document.getElementById("modal").classList.add("open");
+    }
+
+    function cerrarModal() {
+      document.getElementById("modal").classList.remove("open");
+    }
+
+    function renderFeed() {
+      const feed = document.getElementById("vista-feed");
+      if (!entrenos.length) {
+        feed.innerHTML = `<div class="card"><p class="notes">Todavía no hay entrenamientos cargados. Tocá <strong>+ Cargar entreno</strong> para sumar el primero.</p></div>`;
+        return;
+      }
+      feed.innerHTML = entrenos.map((e) => {
+        const km = Number(e.distance_km);
+        const min = Number(e.duration_minutes);
+        const promedio = km > 0 ? (min / km).toFixed(2) : "0.00";
+        return `
+          <article class="card">
+            <div class="card-top">
+              <span class="spot-name">${e.spot_name}</span>
+              <span class="sport-pill">${e.sport} · ${tiempoRelativo(e.created_at)} (${horaLocal(e.created_at)})</span>
+            </div>
+            <div class="metrics">
+              <span><strong>${km}</strong> km</span>
+              <span><strong>${min}</strong> min</span>
+              <span>Promedio: <strong>${promedio}</strong> min/km</span>
+            </div>
+            <span class="badge">Spot: ${e.spot_condition}</span>
+            ${e.notes ? `<p class="notes">${e.notes}</p>` : ""}
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderSpots() {
+      const cont = document.getElementById("vista-spots");
+      cont.innerHTML = spots.map((s) => {
+        const clima = climaPorSpot[s.id];
+        const climaHtml = clima
+          ? `<div class="weather-pill">Clima ahora: ${clima.temp}°C · Viento ${clima.wind} km/h ${clima.dir}</div>`
+          : `<div class="weather-pill">Clima ahora: consultando...</div>`;
+
+        return `
+          <article class="card">
+            <div class="card-top">
+              <span class="spot-name">${s.name}</span>
+              <span class="sport-pill">${tiempoRelativo(s.last_updated_at)} (${horaLocal(s.last_updated_at)})</span>
+            </div>
+            <span class="badge">${s.last_status}</span>
+            ${climaHtml}
+            <p class="notes">${s.last_report || ""}</p>
+            <div class="spot-actions">
+              <button class="btn-ghost btn-sm" onclick="reportarRapido(${s.id}, '${s.name.replace(/'/g, "\\'")}', '${(s.last_status || "").replace(/'/g, "\\'")}')">Actualizar estado ahora</button>
+              <button class="btn-ghost btn-sm" onclick="configurarCoordsSpot(${s.id}, '${s.name.replace(/'/g, "\\'")}')">Ajustar ubicación</button>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    document.getElementById("form-entreno").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const sport = document.getElementById("deporte").value;
+      const spotName = document.getElementById("spot").value.trim();
+      const km = parseFloat(document.getElementById("km").value);
+      const minutos = parseInt(document.getElementById("minutos").value, 10);
+      const condicion = document.getElementById("condicion").value.trim();
+      const nota = document.getElementById("nota").value.trim();
+
+      if (usuarioActual) {
+        await asegurarPerfil(usuarioActual);
+      }
+
+      const spotRow = await asegurarSpot(spotName, condicion, nota);
+
+      const { error } = await db.from("workouts").insert({
+        user_id: usuarioActual ? usuarioActual.id : null,
+        spot_id: spotRow ? spotRow.id : null,
+        sport,
+        spot_name: spotName,
+        distance_km: km,
+        duration_minutes: minutos,
+        spot_condition: condicion,
+        notes: nota || null
+      });
+
+      if (error) return alert("Error al guardar en Supabase: " + error.message);
+
+      ev.target.reset();
+      cerrarModal();
+      await cargarDatos();
+      cambiarTab("feed");
+    });
+
+    (async () => {
+      const { data: { session } } = await db.auth.getSession();
+      usuarioActual = session ? session.user : null;
+      actualizarUIAuth();
+      await cargarDatos();
+    })();
+  </script>
+</body>
+</html>
